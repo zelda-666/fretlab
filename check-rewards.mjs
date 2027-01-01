@@ -73,7 +73,13 @@ try {
         path: process.env.PREVIEW + "/签到-" + day + ".png",
       });
     }
-    await btn("成长").click();
+    if (day === 1) {
+      await btn("停止播放").click();
+      assert(await p.evaluate(() => window.played[0].paused));
+      await btn("重听签到曲").click();
+      await p.waitForFunction(() => window.played.length === 2);
+    }
+    await btn("我的成长").click();
     assert(await p.evaluate(() => window.played[0].paused));
     await btn("重听片段").click();
     await btn("停止").click();
@@ -82,8 +88,50 @@ try {
     await p.reload();
     assert(await btn("今日已签到").isDisabled());
     assert.equal(await card.count(), 0);
+    await btn("重听签到曲").click();
+    await btn("停止播放").click();
+    assert.equal(
+      await p.evaluate(() => JSON.parse(localStorage["fl:signs"]).length),
+      day,
+    );
     console.log("day", day, "level", level, duration);
     await p.close();
+  }
+  {
+    const p = await browser.newPage({ serviceWorkers: "block" });
+    p.setDefaultTimeout(6000);
+    const btn = (name) => p.getByRole("button", { name, exact: true }).first();
+    await p.route("**/rewards/*.mp3", (route) => route.abort());
+    await p.goto(url + "start.html");
+    await btn("知道了").click();
+    await p.evaluate(() => {
+      const original = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        if (
+          this.buffer?.duration > 4 &&
+          this.buffer.getChannelData(0).some((x) => Math.abs(x) > 0.1)
+        )
+          window.fallback = this;
+        return original.apply(this, args);
+      };
+    });
+    await btn("今日签到").click();
+    await p.waitForFunction(() => window.fallback?.context.state === "running");
+    await btn("停止播放").click();
+    await p.route("**/rewards/*.wav", (route) => route.abort());
+    await btn("重听签到曲").click();
+    await btn("播放失败，重试").waitFor();
+    await p.unroute("**/rewards/*.mp3");
+    await btn("播放失败，重试").click();
+    await btn("停止播放").click();
+    await btn("我的成长").click();
+    await p
+      .getByText(/欢乐颂/)
+      .first()
+      .waitFor();
+    assert(await btn("重听片段").isVisible());
+    await p.close();
+    console.log("same-origin start, fallback, retry and growth OK");
   }
   for (const mute of [false, true]) {
     const p = await browser.newPage({ serviceWorkers: "block" });

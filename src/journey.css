@@ -801,9 +801,24 @@ body:has(.focused) {
   animation: tipIn 0.25s ease-out;
 }
 .welcomeTip button {
-  width: 28px;
-  height: 28px;
-  color: #d8ccc1;
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  font-size: inherit;
+  min-height: 34px;
+  color: inherit;
+  text-shadow: inherit;
+}
+.home .mission .welcomeTip .rewardReplay {
+  padding-inline: 11px;
+  margin-right: 8px;
+  color: #ffe0a7;
+  background: #291807b8;
+  border: 1px solid #ffc87770;
+  border-radius: 20px;
+}
+.home .mission .welcomeTip .rewardReplay:hover {
+  background: #553719;
 }
 .welcomeTip button:hover {
   color: white;

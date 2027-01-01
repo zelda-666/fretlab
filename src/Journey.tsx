@@ -32,7 +32,7 @@ import {
   Disc3,
 } from "lucide-react";
 import { go } from "./navigation";
-import { config, pad, range, play, silence } from "./engine";
+import { audio, pad, range, play, silence } from "./engine";
 
 export const date = (ago = 0) => {
   const d = new Date();
@@ -100,11 +100,13 @@ export type Take = {
   focus?: string;
 };
 export const Diary = createContext<{
+  music: ReturnType<typeof usePickMusic>;
   days: string[];
   sign: () => void;
   log: Take[];
   add: (a: Take) => void;
 }>({
+  music: { start: async () => {}, stop: () => {}, playing: false, error: false },
   days: [],
   sign: () => {},
   log: [],
@@ -251,25 +253,80 @@ const tier = (days: number) =>
 
 // Start in the click handler so mobile browsers treat playback as user initiated.
 function usePickMusic() {
-  const player = useRef<HTMLAudioElement | null>(null);
+  const player = useRef<AbortController | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [error, setError] = useState(false);
   function stop() {
-    player.current?.pause();
+    player.current?.abort();
     player.current = null;
     setPlaying(false);
+    setError(false);
   }
-  function start(i: number) {
+  async function start(i: number) {
     stop();
-    if (!config.volume) return;
-    const clip = new Audio("./rewards/" + limits[i] + ".mp3");
-    clip.volume = Math.min(1, config.volume * 0.65);
-    player.current = clip;
+    const controller = new AbortController();
+    const { signal } = controller;
+    player.current = controller;
+    const path = "./rewards/" + limits[i];
+    const volume = 0.65;
     setPlaying(true);
     const done = () => {
-      if (player.current === clip) stop();
+      if (!signal.aborted) stop();
     };
-    clip.onended = done;
-    void clip.play().catch(done);
+    const fail = () => {
+      if (signal.aborted) return;
+      stop();
+      setError(true);
+    };
+    const timeout = window.setTimeout(fail, 10000);
+    signal.addEventListener("abort", () => clearTimeout(timeout));
+    try {
+      const clip = new Audio(path + ".mp3");
+      clip.volume = volume;
+      clip.onended = done;
+      signal.addEventListener("abort", () => clip.pause());
+      let timer: number | undefined;
+      try {
+        await Promise.race([
+          clip.play(),
+          new Promise((_, reject) => {
+            timer = window.setTimeout(reject, 3000);
+          }),
+        ]);
+        if (signal.aborted) return;
+        clip.onerror = fail;
+        clearTimeout(timeout);
+        return;
+      } catch {
+        clip.onended = null;
+        clip.pause();
+      } finally {
+        clearTimeout(timer);
+      }
+    } catch {
+      // Some embedded browsers lack a usable media element.
+    }
+    if (signal.aborted) return;
+    // Decode the full PCM file without relying on MP3 or media range requests.
+    try {
+      const ctx = audio();
+      const res = await fetch(path + ".wav", { signal });
+      if (!res.ok) return fail();
+      const buffer = await ctx.decodeAudioData(await res.arrayBuffer());
+      if (signal.aborted) return;
+      if (ctx.state !== "running") return fail();
+      const source = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      gain.gain.value = volume;
+      source.buffer = buffer;
+      source.connect(gain).connect(ctx.destination);
+      source.onended = done;
+      source.start();
+      signal.addEventListener("abort", () => source.stop());
+      clearTimeout(timeout);
+    } catch {
+      fail();
+    }
   }
   useEffect(() => {
     window.addEventListener("hashchange", stop);
@@ -277,29 +334,31 @@ function usePickMusic() {
     return () => {
       window.removeEventListener("hashchange", stop);
       document.removeEventListener("visibilitychange", stop);
-      player.current?.pause();
+      player.current?.abort();
       player.current = null;
     };
   }, []);
-  return { start, stop, playing };
+  return { start, stop, playing, error };
 }
 
 export function useDailyReward(days: string[], sound: boolean) {
   const [count, show] = useState(0);
-  const { start, stop } = usePickMusic();
+  const music = usePickMusic();
   function celebrate(today: string) {
     if (days.includes(today)) return;
     const total = days.length + 1;
     show(total);
-    if (sound) start(tier(total));
+    if (sound) void music.start(tier(total));
   }
   useEffect(() => {
     if (!count) return;
-    const dismiss = () => {
+    const dismiss = (e: Event) => {
       show(0);
-      stop();
+      if (e.target instanceof Element && e.target.closest(".rewardReplay"))
+        return;
+      music.stop();
     };
-    const timer = window.setTimeout(dismiss, 6600);
+    const timer = window.setTimeout(() => show(0), 6600);
     window.addEventListener("pointerdown", dismiss, true);
     window.addEventListener("keydown", dismiss, true);
     window.addEventListener("hashchange", dismiss);
@@ -315,6 +374,7 @@ export function useDailyReward(days: string[], sound: boolean) {
   const unlocked = count === limits[i];
   return {
     celebrate,
+    music,
     toast: count > 0 && (
       <div
         className="checkCelebration"
@@ -342,7 +402,12 @@ export function useDailyReward(days: string[], sound: boolean) {
             {unlocked ? "解锁" : "当前"}「{name}」拨片
           </strong>
           <small>
-            <Music2 size={14} /> {title} · {composer}
+            <Music2 size={14} />{" "}
+            {!sound
+              ? "签到音乐已关闭"
+              : music.error
+                ? "播放失败，可在首页重试"
+                : title + " · " + composer}
           </small>
         </div>
       </div>
@@ -401,11 +466,10 @@ function Pick({ i, locked = false }: { i: number; locked?: boolean }) {
   );
 }
 export function Collection() {
-  const { log, days } = useContext(Diary),
+  const { log, days, music } = useContext(Diary),
     [which, pick] = useState(() => tier(days.length)),
     [page, change] = useState(0);
   const earned = days.toReversed()[limits[which] - 1];
-  const music = usePickMusic();
   const r = log.findLast((l) => l.day === earned);
   return (
     <>
@@ -458,13 +522,17 @@ export function Collection() {
           <div className="spacer" />
           {earned && (
             <button
-              disabled={!config.volume}
+              className="rewardReplay"
               onClick={() =>
                 music.playing ? music.stop() : music.start(which)
               }
             >
               {music.playing ? <Square /> : <Play />}
-              {!config.volume ? "已静音" : music.playing ? "停止" : "重听片段"}
+              {music.error
+                ? "播放失败，重试"
+                : music.playing
+                  ? "停止"
+                  : "重听片段"}
             </button>
           )}
         </div>
@@ -563,14 +631,14 @@ export const lessonMode = [
   1, 4, 1, 5, 5, 0,
 ];
 export function Home({ n, started }: { n: number; started: boolean }) {
-  const { log, days, sign } = useContext(Diary);
+  const { log, days, sign, music } = useContext(Diary);
   const last = log[0],
     m = last?.review
       ? last.mode
       : [8, 0, 6, 3, 1, 2, 5, 7, 4][daysOf(log).length % 9];
   const signed = days.includes(date()),
     practiced = log.some((l) => l.day === date());
-  const reward = limits.indexOf(days.length);
+  const track = prizes[tier(days.length)][2];
   return (
     <>
       <section className="hero mission">
@@ -589,11 +657,31 @@ export function Home({ n, started }: { n: number; started: boolean }) {
           </button>
         </div>
         <h1>{m === 8 ? "把四拍弹稳" : drills[m].title}</h1>
-        {signed && reward >= 0 && (
-          <button className="welcomeTip" onClick={() => go(9)}>
-            已解锁「{prizes[reward][0]}」拨片 <ChevronRight size={14} />
+        <div className="welcomeTip">
+          {signed && (
+            <button
+              className="rewardReplay"
+              title={"《" + track + "》"}
+              onClick={() =>
+                music.playing ? music.stop() : music.start(tier(days.length))
+              }
+            >
+              {music.playing ? (
+                <Square size={14} />
+              ) : (
+                <Play size={14} fill="currentColor" />
+              )}
+              {music.error
+                ? "播放失败，重试"
+                : music.playing
+                  ? "停止播放"
+                  : "重听签到曲"}
+            </button>
+          )}
+          <button onClick={() => go(9)}>
+            我的成长 <ChevronRight size={14} />
           </button>
-        )}
+        </div>
         <div className="actions">
           <button className="primary" onClick={() => go(11, m)}>
             <Play size={16} fill="currentColor" />

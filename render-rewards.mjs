@@ -83,6 +83,11 @@ function render(id, inst, unit, score) {
       "-q:a",
       "2",
       "public/rewards/" + id + ".mp3",
+      "-ar",
+      "24000",
+      "-c:a",
+      "pcm_s16le",
+      "public/rewards/" + id + ".wav",
     ],
     Buffer.from(data.buffer),
   );

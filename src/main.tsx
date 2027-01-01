@@ -410,7 +410,7 @@ function App() {
   const days = Array.from(new Set([...signs, ...daysOf(journal)]))
     .sort()
     .reverse();
-  const { celebrate, toast } = useDailyReward(days, rewardSound);
+  const { celebrate, toast, music } = useDailyReward(days, rewardSound);
   useEffect(() => {
     const sync = (event: StorageEvent) => {
       if (event.storageArea !== localStorage || !event.newValue) return;
@@ -712,6 +712,7 @@ function App() {
           <Diary.Provider
             value={{
               days,
+              music,
               sign: () => {
                 const today = date();
                 setSigns((prev) => [...new Set([today, ...prev])]);
@@ -763,7 +764,7 @@ function App() {
                   />
                   签到音乐
                 </label>
-                <small>每天首次签到播放约 5 秒，点任意处停止</small>
+                <small>首次签到自动播放约 5 秒，可在首页手动重听</small>
               </div>
               <div className="row">
                 <label>
@@ -878,4 +879,4 @@ function App() {
 config.volume = Number(localStorage.getItem("fl:volume") ?? 0.75);
 createRoot(document.getElementById("root")!).render(<App />);
 if (import.meta.env.PROD && "serviceWorker" in navigator)
-  navigator.serviceWorker.register("./sw.js");
+  navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" });
