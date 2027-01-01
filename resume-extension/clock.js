@@ -54,10 +54,12 @@
       e.data.id !== id
     )
       return;
-    const origin = new URL(e.origin);
+    // postMessage exposes an origin, not a path. Accept only these two sites
+    // and the local development server, never a wildcard hosting domain.
     if (
-      !["localhost", "127.0.0.1"].includes(origin.hostname) &&
-      !(origin.protocol === "https:" && origin.hostname.endsWith(".github.io"))
+      e.origin !== "https://stillnew.pages.dev" &&
+      e.origin !== "https://zelda-666.github.io" &&
+      !/^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(e.origin)
     )
       return;
     dest = e.origin;
