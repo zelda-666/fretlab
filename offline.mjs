@@ -25,3 +25,13 @@ self.addEventListener('fetch',e=>{
 })
 `,
 );
+
+// Only publish checksums of files already shipped in the Pages artifact.
+// This manifest is not part of the offline cache and contains no user data.
+const release = Object.fromEntries(
+  [...files, "sw.js"].map((file) => [
+    file,
+    createHash("sha256").update(readFileSync("dist/" + file)).digest("hex"),
+  ]),
+);
+writeFileSync("dist/release.json", JSON.stringify({ files: release }));

@@ -61,4 +61,11 @@ node offline-check.mjs
 
 本仓库通过 [Pages 工作流](.github/workflows/pages.yml)部署。复用本项目时，在仓库 Settings → Pages → Build and deployment 中将 Source 选为 GitHub Actions。推送到 main，或在 Actions 里选择 Deploy FretLab to GitHub Pages 手动运行。检查 build 和 deploy 两个任务均成功，再访问部署页面给出的地址。
 
-部署路径由仓库名决定。复制到其他账号或修改仓库名后请同步更新 README 中的在线链接。续播扩展目前只接受本机与 HTTPS 的 github.io 来源。若使用自有域名，需单独检查扩展来源限制。部署内容只取 dist，浏览器里的资料、备份和练习录音不会随代码上传。
+部署路径由仓库名决定。复制到其他账号或修改仓库名后请同步更新 README 中的在线链接。续播扩展只接受 localhost、127.0.0.1、https://stillnew.pages.dev 和 https://zelda-666.github.io 四种来源。若使用自有域名，需单独检查扩展来源限制。部署内容只取 dist，浏览器里的资料、备份和练习录音不会随代码上传。
+
+
+## 始知主线路
+
+[始知](https://stillnew.pages.dev/tools/fretlab/) 内置完整静态版本。[备用线路](https://zelda-666.github.io/fretlab/) 由现有 GitHub Actions 在 main 更新后自动构建。构建最后生成 release.json，列出各文件的 SHA-256，供始知检查发布版本。该文件不含用户信息。始知的更新检查由访问触发，可能受边缘缓存延迟影响。离线缓存完成后，关闭旧标签页再打开即可使用新版。
+
+若更新续播扩展，同步修改版本号并按上方命令重新打包 public/fretlab-resume.zip。扩展只在带有弦境标识的 B 站嵌入播放器里向匹配的父窗口返回播放进度。
