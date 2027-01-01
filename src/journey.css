@@ -1588,3 +1588,157 @@ button.guideItem:hover > svg {
 .guide .guideItem p {
   text-wrap: pretty;
 }
+
+/* The nonmodal reward stays clear of the practice controls. */
+.checkCelebration {
+  position: fixed;
+  z-index: 400;
+  pointer-events: none;
+  top: max(14px, env(safe-area-inset-top));
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 17px 25px 17px 17px;
+  background:
+    radial-gradient(
+      circle at 14% 45%,
+      color-mix(in srgb, var(--pick) 20%, transparent),
+      transparent 42%
+    ),
+    #19191ff7;
+  border: 1px solid color-mix(in srgb, var(--pick) 70%, #202027);
+  border-radius: 21px;
+  box-shadow:
+    0 10px 40px #0009,
+    inset 0 1px 1px #fff2;
+  animation:
+    reward-in 0.4s cubic-bezier(0.18, 0.8, 0.32, 1.23),
+    reward-out 0.36s 5.9s forwards;
+}
+.checkMedal {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  background: #0002;
+  border: 1px solid color-mix(in srgb, var(--pick) 33%, transparent);
+}
+.checkMedal svg {
+  width: 57px;
+  margin-top: 5px;
+  filter: drop-shadow(0 4px 5px #08050199);
+  animation: pick-pop 0.74s cubic-bezier(0.25, 0.85, 0.2, 1.2);
+}
+.checkMedal i {
+  position: absolute;
+  width: 4px;
+  height: 9px;
+  border-radius: 3px;
+  background: var(--pick);
+  opacity: 0;
+  rotate: var(--angle);
+  animation: pick-ray 0.88s 0.2s ease-out;
+}
+.checkMedal i:nth-child(odd) {
+  background: #fff1c9;
+  animation-delay: 0.32s;
+  height: 5px;
+}
+.checkCopy {
+  display: grid;
+  gap: 5px;
+}
+.checkCopy span,
+.checkCopy small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.checkCopy span {
+  font-size: 14px;
+  color: var(--pick);
+  font-weight: 600;
+}
+.checkCopy strong {
+  font-size: 21px;
+  line-height: 1.3;
+  color: #fff;
+}
+.checkCopy small {
+  font-size: 13px;
+  color: #dedde5;
+  line-height: 1.4;
+}
+.pickMusic {
+  padding-top: 12px;
+  color: #ede3d4;
+}
+@keyframes reward-in {
+  from {
+    opacity: 0;
+    transform: translateY(-22px) scale(0.9);
+  }
+}
+@keyframes reward-out {
+  to {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+@keyframes pick-pop {
+  0% {
+    transform: rotate(-35deg) scale(0.1);
+  }
+  65% {
+    transform: rotate(12deg) scale(1.12);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes pick-ray {
+  0% {
+    opacity: 0;
+    transform: translateY(-23px) scale(0.3);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-65px) scale(0.6);
+  }
+}
+@media (max-width: 410px) {
+  .checkCelebration {
+    gap: 12px;
+    padding: 13px;
+  }
+  .checkMedal {
+    width: 58px;
+    height: 58px;
+  }
+  .checkMedal svg {
+    width: 44px;
+  }
+  .checkCopy strong {
+    font-size: 18px;
+  }
+  .checkCopy small {
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .checkCelebration,
+  .checkMedal i,
+  .checkMedal svg {
+    animation: none;
+  }
+}

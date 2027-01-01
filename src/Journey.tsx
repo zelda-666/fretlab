@@ -1,5 +1,13 @@
 import { listenAttacks } from "./attack";
-import { useRef, useEffect, useState, createContext, useContext } from "react";
+import {
+  useRef,
+  useEffect,
+  useState,
+  createContext,
+  useContext,
+  useId,
+  type CSSProperties,
+} from "react";
 import {
   ArrowRight,
   CalendarCheck,
@@ -9,6 +17,7 @@ import {
   ChevronRight,
   Flame,
   Play,
+  Square,
   Lock,
   AudioLines,
   Headphones,
@@ -23,7 +32,7 @@ import {
   Disc3,
 } from "lucide-react";
 import { go } from "./navigation";
-import { pad, range, play, silence } from "./engine";
+import { config, pad, range, play, silence } from "./engine";
 
 export const date = (ago = 0) => {
   const d = new Date();
@@ -227,19 +236,127 @@ export function CheckIn({
   );
 }
 const prizes = [
-  ["初响", "#ffb862"],
-  ["暮紫", "#b99afa"],
-  ["松石", "#65d2be"],
-  ["落霞", "#fa8d81"],
-  ["星夜", "#89baff"],
+  ["初响", "#ffb862", "欢乐颂", "贝多芬"],
+  ["暮紫", "#b99afa", "致爱丽丝", "贝多芬"],
+  ["松石", "#65d2be", "演艺人", "斯科特·乔普林"],
+  ["落霞", "#fa8d81", "阿斯图里亚斯", "阿尔贝尼兹"],
+  ["星夜", "#89baff", "阿尔罕布拉宫的回忆", "塔雷加"],
 ] as const;
 const limits = [1, 3, 7, 14, 30];
+const tier = (days: number) =>
+  Math.max(
+    0,
+    limits.findLastIndex((n) => n <= days),
+  );
+
+// Start in the click handler so mobile browsers treat playback as user initiated.
+function usePickMusic() {
+  const player = useRef<HTMLAudioElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+  function stop() {
+    player.current?.pause();
+    player.current = null;
+    setPlaying(false);
+  }
+  function start(i: number) {
+    stop();
+    if (!config.volume) return;
+    const clip = new Audio("./rewards/" + limits[i] + ".mp3");
+    clip.volume = Math.min(1, config.volume * 0.65);
+    player.current = clip;
+    setPlaying(true);
+    const done = () => {
+      if (player.current === clip) stop();
+    };
+    clip.onended = done;
+    void clip.play().catch(done);
+  }
+  useEffect(() => {
+    window.addEventListener("hashchange", stop);
+    document.addEventListener("visibilitychange", stop);
+    return () => {
+      window.removeEventListener("hashchange", stop);
+      document.removeEventListener("visibilitychange", stop);
+      player.current?.pause();
+      player.current = null;
+    };
+  }, []);
+  return { start, stop, playing };
+}
+
+export function useDailyReward(days: string[], sound: boolean) {
+  const [count, show] = useState(0);
+  const { start, stop } = usePickMusic();
+  function celebrate(today: string) {
+    if (days.includes(today)) return;
+    const total = days.length + 1;
+    show(total);
+    if (sound) start(tier(total));
+  }
+  useEffect(() => {
+    if (!count) return;
+    const dismiss = () => {
+      show(0);
+      stop();
+    };
+    const timer = window.setTimeout(dismiss, 6600);
+    window.addEventListener("pointerdown", dismiss, true);
+    window.addEventListener("keydown", dismiss, true);
+    window.addEventListener("hashchange", dismiss);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("pointerdown", dismiss, true);
+      window.removeEventListener("keydown", dismiss, true);
+      window.removeEventListener("hashchange", dismiss);
+    };
+  }, [count]);
+  const i = tier(count),
+    [name, color, title, composer] = prizes[i];
+  const unlocked = count === limits[i];
+  return {
+    celebrate,
+    toast: count > 0 && (
+      <div
+        className="checkCelebration"
+        role="status"
+        style={{ "--pick": color } as CSSProperties}
+      >
+        <div className="checkMedal" aria-hidden="true">
+          {range(unlocked ? 16 : 8).map((k) => (
+            <i
+              key={k}
+              style={
+                {
+                  "--angle": k * (unlocked ? 22.5 : 45) + "deg",
+                } as CSSProperties
+              }
+            />
+          ))}
+          <Pick i={i} />
+        </div>
+        <div className="checkCopy">
+          <span>
+            <Check size={16} /> 签到成功 · 累计 {count} 天
+          </span>
+          <strong>
+            {unlocked ? "解锁" : "当前"}「{name}」拨片
+          </strong>
+          <small>
+            <Music2 size={14} /> {title} · {composer}
+          </small>
+        </div>
+      </div>
+    ),
+  };
+}
+
 function Pick({ i, locked = false }: { i: number; locked?: boolean }) {
+  const glow = useId();
   const c = locked ? "#4b4c54" : prizes[i][1];
   return (
     <svg className="pickArt" viewBox="0 0 94 98" aria-hidden="true">
       <defs>
-        <linearGradient id={"glow" + i} x2="0.75" y2="1">
+        <linearGradient id={glow} x2="0.75" y2="1">
           <stop stopColor={c} />
           <stop offset=".45" stopColor={c} />
           <stop offset="1" stopColor={locked ? "#292931" : "#68432f"} />
@@ -247,7 +364,7 @@ function Pick({ i, locked = false }: { i: number; locked?: boolean }) {
       </defs>
       <path
         d="M4 27C3 -3 91 -3 90 27Q88 56 56 89Q47 99 38 89Q6 56 4 27"
-        fill={"url(#glow" + i + ")"}
+        fill={"url(#" + glow + ")"}
         stroke={c}
         strokeWidth="2"
       />
@@ -285,9 +402,10 @@ function Pick({ i, locked = false }: { i: number; locked?: boolean }) {
 }
 export function Collection() {
   const { log, days } = useContext(Diary),
-    [which, pick] = useState(0),
+    [which, pick] = useState(() => tier(days.length)),
     [page, change] = useState(0);
   const earned = days.toReversed()[limits[which] - 1];
+  const music = usePickMusic();
   const r = log.findLast((l) => l.day === earned);
   return (
     <>
@@ -315,7 +433,10 @@ export function Collection() {
             <button
               key={i}
               className={i === which ? "selected" : ""}
-              onClick={() => pick(i)}
+              onClick={() => {
+                music.stop();
+                pick(i);
+              }}
             >
               <Pick i={i} locked={limits[i] > days.length} />
               <b>{n}</b>
@@ -330,13 +451,37 @@ export function Collection() {
             </button>
           ))}
         </div>
+        <div className="row pickMusic">
+          <span>
+            《{prizes[which][2]}》 · {prizes[which][3]}
+          </span>
+          <div className="spacer" />
+          {earned && (
+            <button
+              disabled={!config.volume}
+              onClick={() =>
+                music.playing ? music.stop() : music.start(which)
+              }
+            >
+              {music.playing ? <Square /> : <Play />}
+              {!config.volume ? "已静音" : music.playing ? "停止" : "重听片段"}
+            </button>
+          )}
+        </div>
         {r ? (
           <div className="row">
             <span>
               {r.day} · {drills[r.mode].title}　{r.note}
             </span>
             {r.beats && (
-              <button onClick={() => listen(r.beats!)}>回听那四拍</button>
+              <button
+                onClick={() => {
+                  music.stop();
+                  listen(r.beats!);
+                }}
+              >
+                回听那四拍
+              </button>
             )}
           </div>
         ) : earned ? (

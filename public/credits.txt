@@ -10,3 +10,15 @@ https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker
 Mandarin spoken counts (count/1.wav through count/6.wav) synthesized with OpenAI Sound and edited for timing and level.
 
 Home banner: original western campsite artwork created with OpenAI ImageGen.
+
+Check-in rewards: short guitar arrangements rendered with the credited FluidR3 GM notes, using public domain scores. No external performances are included.
+rewards/1.mp3 — 贝多芬, Symphony No. 9, Op. 125, IV. Breitkopf und Härtel, 1864, B.9.
+https://imslp.org/wiki/Symphony_No.9%2C_Op.125_(Beethoven%2C_Ludwig_van)
+rewards/3.mp3 — 贝多芬, Für Elise, WoO 59. Nohl, Neue Briefe Beethovens, J.G. Cotta, 1867.
+https://imslp.org/wiki/Fur_elise
+rewards/7.mp3 — 斯科特·乔普林, The Entertainer. John Stark & Son, 1902, 10-4.
+https://imslp.org/wiki/The_Entertainer_(Joplin%2C_Scott)
+rewards/14.mp3 — 阿尔贝尼兹, Asturias, Suite española No. 1, Op. 47, No. 5. Friedrich Hofmeister, 1914, 8878–85.
+https://imslp.org/wiki/Suite_Espa%C3%B1ola_No.1%2C_Op._47_%28Alb%C3%A9niz%2C_Isaac%29
+rewards/30.mp3 — 塔雷加, Recuerdos de la Alhambra. Ildefonso Alier, 1908, 1102.
+https://imslp.org/wiki/Recuerdos_de_la_Alhambra_(T%C3%A1rrega%2C_Francisco)

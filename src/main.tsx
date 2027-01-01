@@ -39,6 +39,7 @@ import {
   Home,
   daysOf,
   Diary,
+  useDailyReward,
   date,
   Take,
   Collection,
@@ -403,11 +404,25 @@ function App() {
     }
   }, [id, hasSeenGuide]);
   const [signs, setSigns] = useLocal<string[]>("signs", []);
+  const [rewardSound, setRewardSound] = useLocal("rewardSound", true);
   const [journal, setJournal] = useLocal<Take[]>("practiceJournal", []);
 
   const days = Array.from(new Set([...signs, ...daysOf(journal)]))
     .sort()
     .reverse();
+  const { celebrate, toast } = useDailyReward(days, rewardSound);
+  useEffect(() => {
+    const sync = (event: StorageEvent) => {
+      if (event.storageArea !== localStorage || !event.newValue) return;
+      if (event.key === "fl:signs") setSigns(JSON.parse(event.newValue));
+      if (event.key === "fl:practiceJournal")
+        setJournal(JSON.parse(event.newValue));
+      if (event.key === "fl:rewardSound")
+        setRewardSound(JSON.parse(event.newValue));
+    };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
   const n = cur < 0 ? 0 : cur;
   useEffect(() => {
     const close = () => {
@@ -697,15 +712,23 @@ function App() {
           <Diary.Provider
             value={{
               days,
-              sign: () => setSigns((prev) => [...new Set([date(), ...prev])]),
+              sign: () => {
+                const today = date();
+                setSigns((prev) => [...new Set([today, ...prev])]);
+                celebrate(today);
+              },
               log: journal,
-              add: (r) => setJournal((a) => [r, ...a]),
+              add: (r) => {
+                setJournal((a) => [r, ...a]);
+                celebrate(r.day);
+              },
             }}
           >
             {page()}
           </Diary.Provider>
         </div>
       </main>
+      {toast}
       {dialog && (
         <Dialog key={dialog} guide={dialog === "guide"} close={() => setD("")}>
           {dialog === "guide" ? (
@@ -731,6 +754,17 @@ function App() {
           ) : (
             <>
               <h2>偏好设置</h2>
+              <div className="row">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={rewardSound}
+                    onChange={(e) => setRewardSound(e.target.checked)}
+                  />
+                  签到音乐
+                </label>
+                <small>每天首次签到播放约 5 秒，点任意处停止</small>
+              </div>
               <div className="row">
                 <label>
                   <input

@@ -34,6 +34,20 @@
 
 姿态陪练在浏览器内运行 MediaPipe 模型。正面入镜，露出头和双肩，先静止校准，再试换和弦。头肩距离和肩线的变化只供自查，不能据此判断手腕受力。不会上传姿态视频，也不需要配置大模型密钥。
 
+## 签到与吉他名曲
+
+每天首次签到或练后打卡，拨片会亮起并奏响当前等级的吉他片段，约 5～6 秒。等级按累计签到天数计算。开始练习或轻触页面可提前停止。设置里能关闭「签到音乐」，在「成长 → 我的拨片」里可以重听已解锁的片段。
+
+| 累计天数 | 拨片 | 曲目与试听 | 作曲家 | 公版谱源 |
+| --- | --- | --- | --- | --- |
+| 1 天 | 初响 | [欢乐颂](public/rewards/1.mp3) | 贝多芬 | [Symphony No. 9, Op. 125, IV. Breitkopf und Härtel, 1864, B.9](https://imslp.org/wiki/Symphony_No.9%2C_Op.125_%28Beethoven%2C_Ludwig_van%29) |
+| 3 天 | 暮紫 | [致爱丽丝](public/rewards/3.mp3) | 贝多芬 | [Für Elise, WoO 59. Nohl, Neue Briefe Beethovens, J.G. Cotta, 1867](https://imslp.org/wiki/Fur_elise) |
+| 7 天 | 松石 | [演艺人](public/rewards/7.mp3) | 斯科特·乔普林 | [The Entertainer. John Stark & Son, 1902, 10-4](https://imslp.org/wiki/The_Entertainer_%28Joplin%2C_Scott%29) |
+| 14 天 | 落霞 | [阿斯图里亚斯](public/rewards/14.mp3) | 阿尔贝尼兹 | [Asturias, Suite española No. 1, Op. 47, No. 5. Friedrich Hofmeister, 1914, 8878–85](https://imslp.org/wiki/Suite_Espa%C3%B1ola_No.1%2C_Op._47_%28Alb%C3%A9niz%2C_Isaac%29) |
+| 30 天 | 星夜 | [阿尔罕布拉宫的回忆](public/rewards/30.mp3) | 塔雷加 | [Recuerdos de la Alhambra. Ildefonso Alier, 1908, 1102](https://imslp.org/wiki/Recuerdos_de_la_Alhambra_%28T%C3%A1rrega%2C_Francisco%29) |
+
+片段由 `render-rewards.mjs` 使用站内单音采样重新编配和渲染，适当移调、简化伴奏并收尾。重新生成时需要 Node.js 和 FFmpeg。
+
 ## 扩展工具与功能索引
 
 在设置中勾选「显示扩展工具」后，通过顶部「更多」打开创作、模拟吉他、乐理、曲谱、作品、扒谱和同学圈。关闭开关会隐藏这些入口，保留现有存档。
