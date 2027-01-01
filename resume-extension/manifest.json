@@ -1,0 +1,7 @@
+{
+  "manifest_version":3,
+  "name":"弦境 · 课程续播",
+  "description":"把弦境课程内嵌播放器的实际播放秒数发送给当前课程页，在本机记忆。",
+  "version":"1.0.0",
+  "content_scripts":[{"matches":["https://player.bilibili.com/player.html*"],"all_frames":true,"run_at":"document_start","js":["clock.js"]}]
+}
