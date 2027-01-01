@@ -1,0 +1,33 @@
+{
+  "name": "guitar-studio",
+  "version": "1.0.0",
+  "description": "弦境 FretLab 中文吉他学习与创作网站",
+  "scripts": {
+    "test": "node smoke.mjs",
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build && node offline.mjs",
+    "preview": "vite preview"
+  },
+  "type": "module",
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "dependencies": {
+    "@coderline/alphatab": "^1.10.0",
+    "@tonejs/midi": "^2.0.28",
+    "idb-keyval": "^6.3.0",
+    "lucide-react": "^1.98.0",
+    "pitchy": "^4.1.0",
+    "prettier": "^3.10.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0"
+  },
+  "private": true
+}
