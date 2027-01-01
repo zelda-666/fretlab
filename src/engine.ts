@@ -72,17 +72,101 @@ const forms: Record<string, string> = {
   F7: "131211 131211",
   C7: "x32310 032410",
   Gmaj7: "320002 320001",
+  D9: "x54555 021333",
+  A9: "x02423 001324",
+  G13: "3x3455 102344",
+  Cmaj9: "x3243x 021430",
+  Am9: "x02413 002413",
 };
 export const chords = Object.keys(forms);
-export function chord(name: string) {
-  const [pos, fingers] = (forms[name] || forms.C)
-    .split(" ")
-    .map((x) => [...x].reverse().map((y) => (y === "x" ? -1 : +y)));
+// Two movable shapes per quality, written at G (6th string) and C (5th).
+const shapes: Record<string, [string, string, string, string]> = {
+  "": ["大三和弦", "1 3 5", "355433 134211", "x35553 013331"],
+  m: ["小三和弦", "1 ♭3 5", "355333 134111", "x35543 013421"],
+  "7": ["属七和弦", "1 3 5 ♭7", "353433 131211", "x35353 013141"],
+  maj7: ["大七和弦", "1 3 5 7", "3x443x 102310", "x35453 013241"],
+  m7: ["小七和弦", "1 ♭3 5 ♭7", "353333 131111", "x35343 013121"],
+  dim: ["减三和弦", "1 ♭3 ♭5", "3x532x 204310", "x3454x 012430"],
+  aug: ["增三和弦", "1 3 ♯5", "3x544x 104230", "x3211x 032110"],
+  sus2: ["挂二和弦", "1 2 5", "3x0233 301244", "x35533 013411"],
+  sus4: ["挂四和弦", "1 4 5", "355533 133311", "x35563 012341"],
+  dim7: ["减七和弦", "1 ♭3 ♭5 ♭♭7", "3x232x 201310", "x3424x 023140"],
+  m7b5: ["半减七和弦", "1 ♭3 ♭5 ♭7", "3x332x 203410", "x3434x 013240"],
+  "6": ["大六和弦", "1 3 5 6", "3x243x 201430", "x32213 032214"],
+  m6: ["小六和弦", "1 ♭3 5 6", "3x233x 201340", "x31213 031214"],
+  add9: ["加九和弦", "1 3 5 9", "3x5435 103214", "x32033 032134"],
+  "9": ["属九和弦", "1 3 5 ♭7 9", "3x3435 101213", "x32333 021333"],
+  maj9: ["大九和弦", "1 3 5 7 9", "3x4435 102314", "x32433 021433"],
+  m9: ["小九和弦", "1 ♭3 5 ♭7 9", "3x3335 101114", "x31333 021333"],
+  "13": ["属十三和弦", "1 3 5 ♭7 9 11 13", "3x3455 102344", "x32335 021334"],
+};
+export const rootName = (name: string) => name.match(/^[A-G]♯?/)?.[0] || "C";
+export const dictionary = names.flatMap((n) =>
+  ["", "m", ...Object.keys(shapes).filter((q) => q && q !== "m")].map(
+    (q) => n + q,
+  ),
+);
+const distances: Record<string, number> = {
+  "1": 0,
+  "2": 2,
+  "♭3": 3,
+  "3": 4,
+  "4": 5,
+  "♭5": 6,
+  "5": 7,
+  "♯5": 8,
+  "6": 9,
+  "♭♭7": 9,
+  "♭7": 10,
+  "7": 11,
+  "9": 14,
+  "11": 17,
+  "13": 21,
+};
+export function describe(name: string) {
+  const root = rootName(name),
+    [label, formula] = shapes[name.slice(root.length)] || shapes[""];
+  const degrees = formula.split(" ");
+  return {
+    label,
+    degrees,
+    pcs: degrees.map((d) => (names.indexOf(root) + distances[d]) % 12),
+  };
+}
+function shape(s: string, shift = 0) {
+  const [frets, hand] = s.split(" ");
+  const nums = [...frets].reverse().map((x) => (x === "x" ? null : +x + shift));
+  const raise = nums.some((x) => x !== null && x < 0) ? 12 : 0;
+  const pos = nums.map((x) => (x === null ? -1 : x + raise));
+  const fingers = [...hand].reverse().map((x, i) => (pos[i] > 0 ? +x : 0));
   return {
     pos,
     fingers,
-    notes: pos.flatMap((f, s) => (f < 0 ? [] : [tuning[s] + f])).reverse(),
+    notes: pos.flatMap((f, i) => (f < 0 ? [] : [tuning[i] + f])).reverse(),
   };
+}
+const charts = new Map<string, ReturnType<typeof shape>[]>();
+for (const name of dictionary) {
+  const root = rootName(name),
+    n = names.indexOf(root);
+  const [, , six, five] = shapes[name.slice(root.length)];
+  const options = [
+    shape(six, ((n + 8) % 12) - 3),
+    shape(five, ((n + 3) % 12) - 3),
+  ].sort((a, b) => Math.max(...a.pos) - Math.max(...b.pos));
+  if (forms[name]) options.unshift(shape(forms[name]));
+  charts.set(
+    name,
+    options.filter(
+      (s, i) => options.findIndex((o) => o.pos.join() === s.pos.join()) === i,
+    ),
+  );
+}
+export function voicings(name: string) {
+  return charts.get(name) || charts.get("C")!;
+}
+export function chord(name: string, index = 0) {
+  return voicings(name)[index] || voicings(name)[0];
 }
 export function locate(m: number) {
   let s = tuning.findIndex((n) => m >= n);
@@ -245,8 +329,16 @@ export function play(
   load(m, i);
   synth(ctx, master, m, i, ctx.currentTime + delay, d, v, pan, fx);
 }
-export function strum(c: string, i = 0, step = 0.034, capo = 0) {
-  chord(c).notes.forEach((m, n) => play(m + capo, i, step * n, 1.9, 0.56));
+export function strum(
+  c: string,
+  i = 0,
+  step = 0.034,
+  capo = 0,
+  shapeIndex = 0,
+) {
+  chord(c, shapeIndex).notes.forEach((m, n) =>
+    play(m + capo, i, step * n, 1.9, 0.56),
+  );
 }
 export function wav(b: AudioBuffer) {
   const data = new ArrayBuffer(44 + b.length * 4),
@@ -275,4 +367,61 @@ export function wav(b: AudioBuffer) {
     );
   }
   return new Blob([data], { type: "audio/wav" });
+}
+
+export const guides = ["电子拍", "鼓点", "中文数拍"];
+const counts: AudioBuffer[] = [];
+let fetchingCounts: Promise<boolean> | undefined;
+export function prepareCounts() {
+  const ctx = audio();
+  return (fetchingCounts ??= Promise.all(
+    range(6).map(async (i) => {
+      if (counts[i]) return;
+      const r = await fetch("./count/" + (i + 1) + ".wav");
+      if (!r.ok) throw Error("数拍素材未加载");
+      counts[i] = await ctx.decodeAudioData(await r.arrayBuffer());
+    }),
+  )
+    .then(() => true)
+    .catch(() => {
+      fetchingCounts = undefined;
+      return false;
+    }));
+}
+// All cues use the same clock, including pre-roll and changes of tempo.
+export function cue(
+  style: number,
+  beat: number,
+  delay: number,
+  step: number,
+  secondary = false,
+) {
+  const ctx = audio();
+  if (style === 2 && counts[beat]) {
+    const src = ctx.createBufferSource(),
+      g = ctx.createGain();
+    src.buffer = counts[beat];
+    src.playbackRate.value = Math.max(1, src.buffer.duration / (0.96 * step));
+    g.gain.value = beat === 0 ? 1 : 0.83;
+    src.connect(g).connect(master);
+    active.add(src);
+    src.onended = () => active.delete(src);
+    src.start(ctx.currentTime + delay);
+  } else if (style === 1) {
+    play(beat % 2 === 0 ? 36 : 38, 5, delay, 0.12, beat === 0 ? 0.76 : 0.42);
+    play(42, 5, delay, 0.07, 0.24);
+  } else {
+    const osc = ctx.createOscillator(),
+      g = ctx.createGain(),
+      t = ctx.currentTime + delay;
+    osc.frequency.value = beat === 0 ? 1340 : secondary ? 1100 : 860;
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.exponentialRampToValueAtTime(beat === 0 ? 0.32 : 0.19, t + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.047);
+    osc.connect(g).connect(master);
+    active.add(osc);
+    osc.onended = () => active.delete(osc);
+    osc.start(t);
+    osc.stop(t + 0.05);
+  }
 }

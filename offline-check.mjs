@@ -6,6 +6,7 @@ const u = process.env.URL || "http://127.0.0.1:5187/";
 p.setDefaultTimeout(10000);
 try {
   await p.goto(u);
+  await p.getByRole("button", { name: "知道了", exact: true }).click();
   await p.waitForFunction(() => !!navigator.serviceWorker.controller);
   console.log(
     "cached",
@@ -16,13 +17,15 @@ try {
   );
   await p.context().setOffline(true);
   await p.reload();
-  await p.locator("nav button").nth(2).click();
+  await p.goto(u + "#2/");
+  await p.getByText("开启扩展工具").click();
   await p.locator(".model canvas").waitFor();
   await p.getByText("按弦特写", { exact: true }).click();
   await p.getByText("分解示范", { exact: true }).click();
   await p.waitForTimeout(800);
   console.log("3D offline", await p.locator(".detail").innerText());
-  await p.locator("nav button").nth(3).click();
+  await p.goto(u + "#3/");
+  await p.getByRole("button", { name: /全部 [0-9]+/ }).click();
   await p
     .locator(".panel .row button")
     .filter({ hasText: "Fmaj7" })

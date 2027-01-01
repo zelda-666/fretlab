@@ -108,6 +108,7 @@ function wood(canvas: HTMLCanvasElement) {
 }
 const ends = range(13).map((f) => 200 * (1 - 2 ** (-f / 12)));
 type BoardProps = {
+  voicing?: number;
   name?: string;
   capo?: number;
   scale?: number[];
@@ -120,6 +121,7 @@ type BoardProps = {
   offset?: number;
 };
 export function Board({
+  voicing = 0,
   name,
   capo = 0,
   scale,
@@ -139,7 +141,7 @@ export function Board({
     if (mat.current) wood(mat.current);
     return () => clearTimeout(timer.current);
   }, []);
-  const { pos, fingers } = chord(name || "C");
+  const { pos, fingers } = chord(name || "C", voicing);
   const hit = (s: number, f: number) => {
     const id = s * 100 + f;
     if (last.current === id) return;

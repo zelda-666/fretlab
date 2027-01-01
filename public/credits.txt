@@ -5,3 +5,8 @@ https://creativecommons.org/licenses/by/3.0/
 Each MP3 is one note, extracted from the indexed soundfont, renamed for its instrument and MIDI pitch. Playback pitch, envelope and mixing are adjusted in the browser.
 Video: Absolutely Understand Guitar by Scotty West. Mandarin translation posted by HankShirley. Embedded via the Bilibili player. No video files included.
 Sheet file import: alphaTab by Daniel Kuschny and contributors, MPL 2.0. https://github.com/CoderLine/alphaTab
+Pose Landmarker Lite and MediaPipe Tasks Vision runtime from Google MediaPipe, distributed under Apache 2.0, see mediapipe-license.txt.
+https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker
+Mandarin spoken counts (count/1.wav through count/6.wav) synthesized with OpenAI Sound and edited for timing and level.
+
+Home banner: original western campsite artwork created with OpenAI ImageGen.

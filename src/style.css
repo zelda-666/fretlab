@@ -280,7 +280,7 @@ kbd {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: url(/dusk.png) 81% 62%/420%;
+  background: url(/campfire.webp) 81% 62%/420%;
   border: 1px solid #ffaa5255;
 }
 .content {
@@ -303,7 +303,7 @@ kbd {
       #14110d99 35%,
       #1b120500 61%
     ),
-    url(/dusk.png) center 53% / cover;
+    url(/campfire.webp) center 53% / cover;
   border-radius: 17px;
   min-height: clamp(238px, 19.2vw, 312px);
   display: flex;
@@ -1575,7 +1575,7 @@ dialog h2 input:not([type]) {
   .hero {
     background-image:
       linear-gradient(90deg, #100e0dda, #1f130b68 46%, transparent 90%),
-      url(/dusk.png);
+      url(/campfire.webp);
     background-position: 72% 50%;
   }
   .hero h1 {

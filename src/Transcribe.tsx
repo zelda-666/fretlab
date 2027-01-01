@@ -21,6 +21,7 @@ import {
   note,
   play,
   saveFile,
+  wav,
   audio,
 } from "./engine";
 import { go } from "./navigation";
@@ -340,6 +341,42 @@ export function Transcribe() {
             {name || "导入你的录音"}
           </h2>
           <div className="spacer" />
+          <button
+            disabled={busy}
+            onClick={async () => {
+              wait(true);
+              try {
+                const sample = new OfflineAudioContext(2, 44100 * 5, 44100);
+                const notes = tuning.toReversed();
+                notes.forEach((m, i) => {
+                  const t = 0.04 + i * 0.8,
+                    source = sample.createOscillator(),
+                    gain = sample.createGain();
+                  source.frequency.value = 440 * 2 ** ((m - 69) / 12);
+                  gain.gain.setValueAtTime(0.001, t);
+                  gain.gain.exponentialRampToValueAtTime(0.45, t + 0.008);
+                  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.58);
+                  source.connect(gain).connect(sample.destination);
+                  source.start(t);
+                  source.stop(t + 0.6);
+                });
+                await read(
+                  new File(
+                    [wav(await sample.startRendering())],
+                    "六根空弦 · 75 BPM.wav",
+                    { type: "audio/wav" },
+                  ),
+                );
+                speed("75");
+              } catch {
+                msg("示例载入失败，请重试。");
+              } finally {
+                wait(false);
+              }
+            }}
+          >
+            试用空弦示例
+          </button>
           <label className="btn">
             选择音频
             <input

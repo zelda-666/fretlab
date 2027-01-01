@@ -12,6 +12,7 @@ try {
   });
   await p.goto((process.env.URL || "http://127.0.0.1:5186/") + "#10/");
   const btn = (name) => p.getByRole("button", { name, exact: true }).first();
+  await btn("开启扩展工具").click();
   const get = async (name) => {
     const [d] = await Promise.all([
       p.waitForEvent("download"),
@@ -44,13 +45,11 @@ try {
         44 + i * 24000 + 2 * k,
       );
   });
-  await p
-    .locator("[type=file]")
-    .setInputFiles({
-      name: "tuning.wav",
-      mimeType: "audio/wav",
-      buffer: sample,
-    });
+  await p.locator("[type=file]").setInputFiles({
+    name: "tuning.wav",
+    mimeType: "audio/wav",
+    buffer: sample,
+  });
   await p.locator("input[type=number]").last().fill("120");
   await btn("识别并生成六线谱").click();
   await p.waitForFunction(() => document.body.innerText.includes("识别到"));

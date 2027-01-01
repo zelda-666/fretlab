@@ -1,21 +1,19 @@
+import { go } from "./navigation";
 import { useEffect, useRef, useState } from "react";
 import { PitchDetector } from "pitchy";
 import { get, set } from "idb-keyval";
-import {
-  Play,
-  Square,
-  Mic,
-  Download,
-  Repeat,
-  Plus,
-  Minus,
-  ChevronRight,
-} from "lucide-react";
+import { Play, Square, Mic, Download, Plus, Minus } from "lucide-react";
 import { Board, Select } from "./Guitar";
 import {
   audio,
+  cue,
+  prepareCounts,
+  guides,
   chord,
-  chords,
+  dictionary as chords,
+  rootName,
+  describe,
+  voicings,
   range,
   note,
   names,
@@ -28,39 +26,87 @@ import {
   silence,
 } from "./engine";
 export function Dictionary({ initial }: { initial: string }) {
-  const [name, pick] = useState(initial),
+  const [name, selectName] = useState(initial),
+    [shape, move] = useState(0),
     [fav, save] = useLocal<string[]>("savedchords", []),
     [only, filter] = useState(false);
-  const set = only ? fav : chords;
-  const { pos, notes } = chord(name),
-    root = names.indexOf(name[0]);
-  const intervals = [
-    "根音",
-    "小二度",
-    "大二度",
-    "小三度",
-    "大三度",
-    "纯四度",
-    "减五度",
-    "纯五度",
-    "小六度",
-    "大六度",
-    "小七度",
-    "大七度",
-  ];
+  const [filterRoot, changeRoot] = useState(
+    names.indexOf(rootName(initial)) + 1,
+  );
+  const fretboard = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const board = fretboard.current;
+    if (!board) return;
+    function reveal() {
+      const points = [...board!.querySelectorAll(".held")].map(
+        (el) => el.getBoundingClientRect().x,
+      );
+      if (!points.length) return;
+      const x =
+        (Math.min(...points) + Math.max(...points)) / 2 -
+        board!.getBoundingClientRect().left;
+      board!.scrollLeft += x - board!.clientWidth / 2;
+    }
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(board);
+    return () => observer.disconnect();
+  }, [name, shape]);
+  const roots = ["全部根音", ...names];
+  const set = (only ? fav : chords).filter(
+    (c) => !filterRoot || rootName(c) === roots[filterRoot],
+  );
+  function pick(c: string) {
+    silence();
+    selectName(c);
+    move(0);
+  }
+  const { pos, notes } = chord(name, shape),
+    { label, degrees, pcs } = describe(name);
+  const missing = pcs.flatMap((p, i) =>
+    notes.some((n) => n % 12 === p) ? [] : [degrees[i]],
+  );
+  useEffect(() => () => silence(), []);
   return (
     <>
-      <h1>和弦百科</h1>
+      <div className="row">
+        <button onClick={() => go(0)}>‹ 首页</button>
+        <h2>查和弦</h2>
+      </div>
       <section className="panel pad">
         <div className="row">
-          <button className={!only ? "on" : ""} onClick={() => filter(false)}>
+          <Select
+            label="选择根音"
+            items={roots}
+            value={filterRoot}
+            change={(i) => {
+              changeRoot(i);
+              const first = (only ? fav : chords).find(
+                (s) => rootName(s) === roots[i],
+              );
+              if (first) pick(first);
+            }}
+          />
+          <button
+            className={!only && !filterRoot ? "on" : ""}
+            onClick={() => {
+              filter(false);
+              changeRoot(0);
+            }}
+          >
             全部 {chords.length}
           </button>
-          <button className={only ? "on" : ""} onClick={() => filter(true)}>
+          <button
+            className={only ? "on" : ""}
+            onClick={() => {
+              filter(true);
+              changeRoot(0);
+            }}
+          >
             已收藏 {fav.length}
           </button>
         </div>
-        <div className="row">
+        <div key={filterRoot + "-" + only} className="row chordResults">
           {set.length ? (
             set.map((c) => (
               <button
@@ -75,20 +121,33 @@ export function Dictionary({ initial }: { initial: string }) {
               </button>
             ))
           ) : (
-            <p>选择下方的收藏按钮，把常用指法放在这里。</p>
+            <p>此筛选下没有收藏，可以切到全部和弦。</p>
           )}
         </div>
       </section>
       <div className="panel pad">
         <div className="row">
           <h2>
-            {name}　
+            {name} · {label}
+          </h2>
+          <small>
+            六 → 一弦　
             {[...pos]
               .reverse()
               .map((x) => (x < 0 ? "×" : x))
               .join(" ")}
-          </h2>
+          </small>
           <div className="spacer" />
+          <Select
+            label="和弦指法"
+            value={shape}
+            items={voicings(name).map((_, i) => "指法 " + (i + 1))}
+            change={(i) => {
+              silence();
+              move(i);
+              strum(name, 0, 0.034, 0, i);
+            }}
+          />
           <button
             onClick={() =>
               save(
@@ -100,26 +159,42 @@ export function Dictionary({ initial }: { initial: string }) {
           >
             {fav.includes(name) ? "取消收藏" : "收藏和弦"}
           </button>
-          <button className="primary" onClick={() => strum(name, 0, 0.38)}>
+          <button
+            className="primary"
+            onClick={() => {
+              silence();
+              strum(name, 0, 0.32, 0, shape);
+            }}
+          >
             <Play />
             分解试听
           </button>
         </div>
         <div className="row">
-          {[...new Set(notes.map((n) => n % 12))].map((m) => (
+          {pcs.map((pc, i) => (
             <button
-              key={m}
-              onClick={() => play(notes.find((n) => n % 12 === m)!)}
+              key={pc}
+              onClick={() => play(notes.find((n) => n % 12 === pc) ?? 48 + pc)}
             >
-              {note(m)}　{intervals[(m - root + 12) % 12]}
+              {degrees[i]}　{note(pc)}
             </button>
           ))}
+          <div className="spacer" />
+          <button onClick={() => go(11, "4/" + name)}>练构成音 →</button>
         </div>
-        <p>指法数字从六弦排到一弦。点选上方的构成音，可以单独听到这个音。</p>
+        <small>
+          点音级试听，× 表示跳过该弦，0 为空弦。
+          {missing.length > 0 &&
+            "当前按法省略 " + missing.join("、") + " 度音。"}
+        </small>
       </div>
       <div className="panel">
-        <div className="boardwrap">
-          <Board name={name} />
+        <div className="boardwrap" ref={fretboard}>
+          <Board
+            name={name}
+            voicing={shape}
+            offset={Math.max(0, Math.max(...pos) - 12)}
+          />
         </div>
       </div>
     </>
@@ -363,215 +438,156 @@ function Tuner() {
     </section>
   );
 }
-function Pulse({ type }: { type: number }) {
+export function useGuide() {
+  const [style, choose] = useLocal("cueStyle", 2);
+  const [status, set] = useState("");
+  useEffect(() => {
+    if (style !== 2) {
+      set("");
+      return;
+    }
+    let current = true;
+    set("加载数拍…");
+    prepareCounts().then((ok) => {
+      if (current) set(ok ? "" : "数拍加载失败，暂用电子拍");
+    });
+    return () => {
+      current = false;
+    };
+  }, [style]);
+  return {
+    style,
+    selector: (
+      <>
+        <Select label="节拍音色" items={guides} value={style} change={choose} />
+        {status && <small>{status}</small>}
+      </>
+    ),
+  };
+}
+function Pulse() {
   const [bpm, speed] = useLocal("bpm", 76),
-    [beats, change] = useState(4),
+    [meter, change] = useState(3),
     [beat, set] = useState(-1),
     [run, start] = useState(false),
-    [a, first] = useState(0),
-    [b, second] = useState(2),
-    [err, record] = useState<number[]>([]),
-    last = useRef(0);
-  const c = chords[Math.floor(Math.max(0, beat) / beats) % 2 ? b : a];
+    [sub, divide] = useState(0);
+  const taps = useRef<number[]>([]);
+  const { style, selector } = useGuide();
+  const beats = Math.min(6, meter + 1);
+  const div = [1, 2, 3, 4][sub];
   useEffect(() => {
     if (!run) {
       set(-1);
       return;
     }
-    let i = 0,
-      ref = performance.now(),
-      timer = 0;
-    function tick() {
-      last.current = performance.now();
-      set(i);
-      play(i % beats === 0 ? 36 : 42, 5, 0, 0.15, 0.66);
-      if (type === 3 && i % beats === 0)
-        strum(chords[Math.floor(i / beats) % 2 ? b : a]);
-      i++;
-      timer = window.setTimeout(
-        tick,
-        Math.max(5, ref + (i * 60000) / bpm - performance.now()),
-      );
-    }
-    tick();
-    return () => clearTimeout(timer);
-  }, [run, bpm, beats, a, b, type]);
-  function tap() {
-    if (!run) return;
-    let p = 60000 / bpm,
-      d = (performance.now() - last.current) % p;
-    record((es) => [...es.slice(-15), Math.round(d > p / 2 ? d - p : d)]);
-  }
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (type === 4 && e.code === "Space") {
-        e.preventDefault();
-        if (!e.repeat) tap();
+    const ctx = audio(),
+      zero = ctx.currentTime + 0.09,
+      step = 60 / bpm / div;
+    let n = 0;
+    const timer = setInterval(() => {
+      const pos = (ctx.currentTime - zero) / step;
+      set(Math.floor(pos / div));
+      while (n <= pos + 0.1 / step) {
+        if (n >= pos - 0.3) {
+          const delay = Math.max(0, (n - pos) * step);
+          if (n % div === 0)
+            cue(
+              style,
+              (n / div) % beats,
+              delay,
+              step * div,
+              meter === 6 && (n / div) % beats === 3,
+            );
+          else play(42, 5, delay, 0.08, 0.19);
+        }
+        n++;
       }
+    }, 15);
+    return () => {
+      clearInterval(timer);
+      silence();
     };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  });
-  return (
-    <>
-      <section className="panel pad center">
-        {type === 3 && (
-          <div className="row">
-            <Select label="和弦一" items={chords} value={a} change={first} />
-            <Repeat />
-            <Select label="和弦二" items={chords} value={b} change={second} />
-          </div>
-        )}
-        <div className="row">
-          <button
-            aria-label="慢一拍"
-            onClick={() => speed(Math.max(30, bpm - 1))}
-          >
-            <Minus />
-          </button>
-          <strong className="bigNote">{bpm}</strong>BPM
-          <button
-            aria-label="快一拍"
-            onClick={() => speed(Math.min(220, bpm + 1))}
-          >
-            <Plus />
-          </button>
-        </div>
-        <input
-          aria-label="每分钟拍数"
-          type="range"
-          value={bpm}
-          min="30"
-          max="220"
-          onChange={(e) => speed(+e.target.value)}
-        />
-        <div className="row beats">
-          {range(beats).map((j) => (
-            <b key={j} className={beat % beats === j ? "pulse" : ""}>
-              {j + 1}
-            </b>
-          ))}
-        </div>
-        <div className="row">
-          <Select
-            label="每小节拍数"
-            value={beats - 2}
-            items={["2/4", "3/4", "4/4", "5/4", "6/4"]}
-            change={(x) => change(x + 2)}
-          />
-          <button
-            className="primary"
-            onClick={() => {
-              audio();
-              start(!run);
-              if (!run) record([]);
-            }}
-          >
-            {run ? <Square /> : <Play />}
-            {run ? "停止" : "开始"}
-          </button>
-        </div>
-        {type === 4 && (
-          <>
-            <button className="btn tap" disabled={!run} onPointerDown={tap}>
-              跟拍 · 空格键
-            </button>
-            <p>
-              {err.length
-                ? "最近 " +
-                  err.length +
-                  " 次平均偏差 " +
-                  Math.round(
-                    err.reduce((a, v) => a + Math.abs(v), 0) / err.length,
-                  ) +
-                  " ms · 上一次 " +
-                  (err.at(-1)! > 0 ? "晚" : "早") +
-                  Math.abs(err.at(-1)!) +
-                  " ms"
-                : "跟着每一拍点按，结果会受设备音频延迟影响。"}
-            </p>
-          </>
-        )}
-      </section>
-      {type === 3 && (
-        <div className="panel">
-          <div className="row inset">
-            <h1>{c}</h1>
-            <p>每小节换一次和弦</p>
-          </div>
-          <div className="boardwrap">
-            <Board name={c} />
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
-function Quiz({ finger }: { finger: boolean }) {
-  const [n, set] = useState(0),
-    [answer, response] = useState(-1),
-    [score, update] = useState([0, 0]);
-  const steps = [0, 2, 3, 4, 5, 7, 12],
-    opts = finger
-      ? names
-      : ["同度", "大二度", "小三度", "大三度", "纯四度", "纯五度", "八度"];
-  function listen(x: number) {
-    play(52, 0, 0, 0.56);
-    play(52 + steps[x], 0, 0.65, 1);
+  }, [bpm, meter, run, sub, style]);
+  function tap() {
+    const now = performance.now(),
+      a = taps.current;
+    if (now - a.at(-1)! > 2000) a.length = 0;
+    a.push(now);
+    if (a.length > 6) a.shift();
+    if (a.length > 1)
+      speed(
+        Math.max(
+          30,
+          Math.min(220, Math.round((60000 * (a.length - 1)) / (now - a[0]))),
+        ),
+      );
   }
-  function next() {
-    let v =
-      (n + 1 + Math.floor(Math.random() * (finger ? 35 : 6))) %
-      (finger ? 36 : 7);
-    set(v);
-    response(-1);
-    if (!finger) listen(v);
-  }
-  const target = finger ? (tuning[n % 6] + Math.floor(n / 6) + 1) % 12 : n;
   return (
     <section className="panel pad center">
-      <p>
-        答对 {score[0]} / {score[1]}
-      </p>
-      <h2>
-        {finger
-          ? "第 " +
-            ((n % 6) + 1) +
-            " 弦 · 第 " +
-            (Math.floor(n / 6) + 1) +
-            " 品的音名是？"
-          : "这两个音相隔多远？"}
-      </h2>
-      {!finger && (
-        <button className="btn" onClick={() => listen(n)}>
-          <Play />
-          播放题目
-        </button>
-      )}
       <div className="row">
-        {opts.map((o, i) => (
-          <button
-            disabled={answer >= 0 && target !== i}
-            className={answer >= 0 && i === target ? "on" : ""}
-            key={i}
-            onClick={() => {
-              if (answer >= 0) return;
-              response(i);
-              update([score[0] + Number(target === i), score[1] + 1]);
-              if (finger) play(tuning[n % 6] + Math.floor(n / 6) + 1);
-            }}
-          >
-            {o}
-          </button>
+        <button
+          aria-label="慢一拍"
+          onClick={() => speed(Math.max(30, bpm - 1))}
+        >
+          <Minus />
+        </button>
+        <strong className="bigNote">{bpm}</strong>BPM
+        <button
+          aria-label="快一拍"
+          onClick={() => speed(Math.min(220, bpm + 1))}
+        >
+          <Plus />
+        </button>
+      </div>
+      <input
+        type="range"
+        aria-label="每分钟拍数"
+        min={30}
+        max={220}
+        value={bpm}
+        onChange={(e) => speed(+e.target.value)}
+      />
+      <div className="row beats">
+        {range(beats).map((j) => (
+          <b key={j} className={beat % beats === j ? "pulse" : ""}>
+            {j + 1}
+          </b>
         ))}
       </div>
-      {answer >= 0 && (
-        <p>{answer === target ? "正确！" : "正确答案为 " + opts[target]}</p>
-      )}
-      <button className="btn" onClick={next}>
-        下一题
-        <ChevronRight />
-      </button>
+      <div className="row">
+        <button onClick={tap}>点按测速</button>
+        <button
+          className="primary"
+          onClick={() => {
+            audio();
+            start(!run);
+          }}
+        >
+          {run ? <Square /> : <Play />}
+          {run ? "停止" : "开始"}
+        </button>
+      </div>
+      <div className="row">
+        {" "}
+        <Select
+          label="每小节拍数"
+          value={meter}
+          items={["1/4", "2/4", "3/4", "4/4", "5/4", "6/4", "6/8"]}
+          change={change}
+        />
+        <Select
+          label="节拍细分"
+          value={sub}
+          items={
+            meter === 6
+              ? ["八分音符", "十六分音符", "三连音", "三十二分音符"]
+              : ["四分音符", "八分音符", "三连音", "十六分音符"]
+          }
+          change={divide}
+        />
+        {selector}
+        {meter === 6 && <small>按八分音符计速</small>}
+      </div>
     </section>
   );
 }
@@ -653,41 +669,21 @@ function Recorder() {
   );
 }
 export function Practice({ initial }: { initial: number }) {
-  const [i, pick] = useState(initial);
   return (
     <>
-      <h1>练习中心</h1>
-      <div className="tabs">
-        {[
-          "调音器",
-          "节拍器",
-          "听音训练",
-          "和弦转换",
-          "节奏跟拍",
-          "指板记忆",
-          "录音回放",
-        ].map((s, j) => (
+      <div className="row">
+        <button onClick={() => go(0)}>‹ 首页</button>
+        {[0, 1, 6].map((j, i) => (
           <button
             key={j}
-            className={i === j ? "on" : ""}
-            onClick={() => {
-              silence();
-              pick(j);
-            }}
+            className={initial === j ? "on" : ""}
+            onClick={() => go(6, j)}
           >
-            {s}
+            {["调音器", "节拍器", "录音回放"][i]}
           </button>
         ))}
       </div>
-      {i === 0 ? (
-        <Tuner />
-      ) : i === 6 ? (
-        <Recorder />
-      ) : i === 2 || i === 5 ? (
-        <Quiz key={i} finger={i === 5} />
-      ) : (
-        <Pulse type={i} key={i} />
-      )}
+      {initial === 0 ? <Tuner /> : initial === 6 ? <Recorder /> : <Pulse />}
     </>
   );
 }

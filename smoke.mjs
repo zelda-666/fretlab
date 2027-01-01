@@ -27,11 +27,14 @@ const download = async (name) => {
   return d.path();
 };
 try {
-  await open("0");
+  await open("2");
+  await btn("开启扩展工具").click();
   await btn("G").click();
   await p.keyboard.press("Space");
   await btn("1 弦 2 品 F♯4").click();
-  await btn("开始学习").click();
+  await open("0");
+  await p.getByRole("button", { name: "知道了", exact: true }).click();
+  await btn("看第一课").click();
   await check("先听变化");
   await btn("笔记").click();
   await p.locator("textarea").fill("test note");
@@ -86,28 +89,24 @@ try {
   await open("8");
   await check("测试");
   await open("5");
-  await p
-    .locator("[type=file]")
-    .setInputFiles({
-      name: "roundtrip.mid",
-      mimeType: "audio/midi",
-      buffer: await readFile(midi),
-    });
+  await p.locator("[type=file]").setInputFiles({
+    name: "roundtrip.mid",
+    mimeType: "audio/midi",
+    buffer: await readFile(midi),
+  });
   await p
     .locator("label.select")
     .filter({ hasText: "roundtrip.mid" })
     .waitFor();
   await btn("播放").click();
   await btn("暂停").click();
-  await p
-    .locator("[type=file]")
-    .setInputFiles({
-      name: "one.musicxml",
-      mimeType: "application/xml",
-      buffer: Buffer.from(
-        '<?xml version="1.0" encoding="UTF-8"?><score-partwise version="3.1"><part-list><score-part id="P1"><part-name>Guitar</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type></note></measure></part></score-partwise>',
-      ),
-    });
+  await p.locator("[type=file]").setInputFiles({
+    name: "one.musicxml",
+    mimeType: "application/xml",
+    buffer: Buffer.from(
+      '<?xml version="1.0" encoding="UTF-8"?><score-partwise version="3.1"><part-list><score-part id="P1"><part-name>Guitar</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type></note></measure></part></score-partwise>',
+    ),
+  });
   await p.locator("label.select").filter({ hasText: "one.musicxml" }).waitFor();
   console.log("MIDI & MusicXML import OK");
   for (const width of [390, 1024, 1440]) {
