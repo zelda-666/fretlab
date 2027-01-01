@@ -9,6 +9,7 @@ import {
   Plus,
   Minus,
   ChevronLeft,
+  ChevronRight,
   Pause,
   RotateCcw,
   Volume2,
@@ -447,6 +448,29 @@ function ClockDrill({ mode }: { mode: number }) {
     return result;
   }
   const [bars, set] = useState(() => make());
+  // Keep a four-bar window so timed practice starts at the selected chord.
+  const [past, setPast] = useState<Bar[]>([]);
+  const [future, setFuture] = useState<Bar[]>([]);
+  const manual = single && state === "ready" && !waiting;
+  const repeatOne = manual && bars.every((bar) => bar.c === bars[0].c);
+  function stepChord(direction: -1 | 1) {
+    if (!manual || (direction === -1 && !past.length)) return;
+    silence();
+    if (direction === -1) {
+      setPast(past.slice(0, -1));
+      setFuture([bars[3], ...future]);
+      set([past[past.length - 1], ...bars.slice(0, 3)]);
+    } else {
+      const tail = bars.slice(1);
+      const extra = future[0] ?? {
+        c: random(pools[level].filter((c) => !tail.some((b) => b.c === c))),
+        beats: [0, 0, 0, 0],
+      };
+      setPast([...past.slice(-99), bars[0]]);
+      setFuture(future.slice(1));
+      set([...tail, extra]);
+    }
+  }
   function another(previous: Bar[], policy = cycle) {
     const first = previous[0],
       last = previous[3];
@@ -504,6 +528,10 @@ function ClockDrill({ mode }: { mode: number }) {
       bars[index + 1] ??
       (active ? data?.next?.bars[0] : length ? bars[0] : undefined);
   function reset(newBars = bars) {
+    if (single && (newBars !== bars || state !== "ready")) {
+      setPast([]);
+      setFuture([]);
+    }
     silence();
     status("ready");
     show(-5);
@@ -556,6 +584,10 @@ function ClockDrill({ mode }: { mode: number }) {
   }
   function start() {
     configure(false);
+    if (single) {
+      setPast([]);
+      setFuture([]);
+    }
     reset();
     panel.current?.scrollIntoView({ block: "nearest" });
     roll((n) => n + 1);
@@ -615,7 +647,9 @@ function ClockDrill({ mode }: { mode: number }) {
       wait(false);
       fail(
         err instanceof DOMException && err.name === "NotAllowedError"
-          ? "未获得麦克风权限。请允许浏览器访问，或关闭麦克风跟练后点按练习。"
+          ? single && !paused
+            ? "未获得麦克风权限。仍可手动换和弦，取消勾选「麦克风跟练」即可按节拍练习。"
+            : "未获得麦克风权限。请允许浏览器访问，或关闭麦克风跟练后点按练习。"
           : "麦克风不可用，请检查输入设备或使用本机地址、HTTPS。",
       );
     }
@@ -1110,13 +1144,15 @@ function ClockDrill({ mode }: { mode: number }) {
           {!focus && !active && !ended && (
             <small>
               {single
-                ? "每小节第一拍扫一次"
+                ? repeatOne
+                  ? "慢练同一和弦，连续四小节"
+                  : "可手动换和弦，跟练时每四拍自动换"
                 : symbols
                   ? "一格一拍，休止符留空"
                   : "↓ 下扫　↑ 上扫　· 留空"}
             </small>
           )}
-          {!active && single && (
+          {ended && single && (
             <button onClick={() => strum(current.c)}>
               <Volume2 />
               试听
@@ -1141,7 +1177,7 @@ function ClockDrill({ mode }: { mode: number }) {
           </div>
         )}
         {!rhythm && (
-          <div className="chordDuo">
+          <div className="chordDuo" aria-live={manual ? "polite" : "off"}>
             {[current, next].map((bar, i) => (
               <div key={i}>
                 <div>
@@ -1152,11 +1188,36 @@ function ClockDrill({ mode }: { mode: number }) {
                   )}
                 </div>
                 {bar && preview && diagram(bar.c)}
+                {manual && !repeatOne && i === 1 && bar && (
+                  <button
+                    className="nextChordCard"
+                    aria-label={"切换到 " + bar.c}
+                    onClick={() => stepChord(1)}
+                  />
+                )}
               </div>
             ))}
           </div>
         )}
-        {single ? (
+        {manual ? (
+          <div className="row chordBrowse">
+            <button disabled={!past.length} onClick={() => stepChord(-1)}>
+              <ChevronLeft /> 上一个
+            </button>
+            <button onClick={() => strum(current.c)}>
+              <Volume2 /> 试听
+            </button>
+            {repeatOne ? (
+              <button className="primary" onClick={() => reset(another(bars))}>
+                换一组 <RotateCcw />
+              </button>
+            ) : (
+              <button className="primary" onClick={() => stepChord(1)}>
+                下一个 <ChevronRight />
+              </button>
+            )}
+          </div>
+        ) : single ? (
           <div className="steps">
             {range(4).map((i) => (
               <b

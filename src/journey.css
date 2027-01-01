@@ -259,6 +259,39 @@ button:hover .pickArt {
   gap: 10px;
   min-width: 0;
 }
+.chordDuo > div:has(.nextChordCard) {
+  position: relative;
+}
+.chordDuo .nextChordCard {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  touch-action: manipulation;
+}
+.chordDuo .nextChordCard:hover {
+  box-shadow: inset 0 0 0 1px #ffc87788;
+}
+.readBars .chordBrowse {
+  display: grid;
+  grid-template-columns: 1fr 0.82fr 1fr;
+  gap: 8px;
+  margin-bottom: auto;
+}
+.readBars .chordBrowse button {
+  min-height: 44px;
+  padding: 0 4px;
+  min-width: 0;
+  gap: 4px;
+  touch-action: manipulation;
+}
+@media (max-width: 380px) {
+  .readBars .chordBrowse button {
+    font-size: 13px;
+  }
+  .readBars .chordBrowse button svg {
+    width: 14px;
+  }
+}
 .chordDuo b {
   font-size: clamp(28px, 3vw, 48px);
   display: block;
